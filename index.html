@@ -137,7 +137,7 @@
   const $ = id => document.getElementById(id);
   const fmt = v => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
   const u = (v, x) => v == null ? "–" : fmt(v) + " " + x;
-  const tp = v => v == null ? "–" : fmt(v) + "°C";
+  const tp = v => v == null || v < -90 || v > 60 ? "–" : fmt(v) + "°C";
   const clean = s => s == null ? "–" : String(s).replace(/_/g, " ");
   const hh = s => new Date(s).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
   const dd = s => new Date(s).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: TZ });
@@ -163,7 +163,11 @@
   }
 
   const P = new URLSearchParams(location.search);
-  const TR = Object.assign({}, UV, FRZ, { stable: "Stable", rising: "En hausse", falling: "En baisse" });
+  const norm = s => String(s).toLowerCase().trim().replace(/[.,!]+/g, "").replace(/[\s-]+/g, "_");
+  const MAP = {};
+  [["low", "Faible"], ["very_low", "Très faible"], ["moderate", "Modéré"], ["medium", "Moyen"], ["high", "Élevé"], ["very_high", "Très élevé"], ["extreme", "Extrême"], ["none", "Aucun"], ["no_risk", "Aucun risque"], ["unlikely", "Peu probable"], ["likely", "Probable"], ["very_likely", "Très probable"], ["stable", "Stable"], ["steady", "Stable"], ["rising", "En hausse"], ["falling", "En baisse"], ["rapidly_rising", "En forte hausse"], ["rapidly_falling", "En forte baisse"], ["online", "En ligne"], ["offline", "Hors ligne"], ["ok", "Opérationnelle"], ["normal", "Normale"], ["stale", "Données anciennes"], ["error", "Erreur"], ["warning", "Avertissement"], ["degraded", "Dégradée"], ["connected", "Connectée"], ["disconnected", "Déconnectée"], ["good", "Bonne"], ["fair", "Correcte"], ["poor", "Mauvaise"], ["unavailable", "Indisponible"], ["unknown", "Inconnu"], ["needs_attention", "À vérifier"], ["new_moon", "Nouvelle lune"], ["waxing_crescent", "Premier croissant"], ["first_quarter", "Premier quartier"], ["waxing_gibbous", "Gibbeuse croissante"], ["full_moon", "Pleine lune"], ["waning_gibbous", "Gibbeuse décroissante"], ["last_quarter", "Dernier quartier"], ["waning_crescent", "Dernier croissant"], ["calm", "Calme"], ["light_air", "Très légère brise"], ["light_breeze", "Légère brise"], ["gentle_breeze", "Petite brise"], ["moderate_breeze", "Jolie brise"], ["fresh_breeze", "Bonne brise"], ["strong_breeze", "Vent frais"], ["near_gale", "Grand frais"], ["moderate_gale", "Grand frais"], ["gale", "Coup de vent"], ["fresh_gale", "Coup de vent"], ["strong_gale", "Fort coup de vent"], ["storm", "Tempête"], ["whole_gale", "Tempête"], ["violent_storm", "Violente tempête"], ["hurricane", "Ouragan"], ["Settled fine", "Beau temps stable"], ["Fine weather", "Beau temps"], ["Becoming fine", "Le temps devient beau"], ["Fairly fine, improving", "Assez beau, en amélioration"], ["Fairly fine, possible showers early", "Assez beau, averses possibles tôt"], ["Showery early, improving", "Averses tôt, puis amélioration"], ["Changeable, mending", "Variable, en amélioration"], ["Rather unsettled, clearing later", "Plutôt instable, éclaircies plus tard"], ["Unsettled, probably improving", "Instable, amélioration probable"], ["Showery, bright intervals", "Averses et éclaircies"], ["Showery, becoming less settled", "Averses, temps de moins en moins stable"], ["Changeable, some rain", "Variable, quelques pluies"], ["Unsettled, short fine intervals", "Instable, courtes éclaircies"], ["Unsettled, rain later", "Instable, pluie plus tard"], ["Unsettled, some rain", "Instable, quelques pluies"], ["Mostly very unsettled", "Le plus souvent très instable"], ["Occasional rain, worsening", "Pluie occasionnelle, en dégradation"], ["Rain at times, very unsettled", "Pluie par moments, très instable"], ["Rain at frequent intervals", "Pluie fréquente"], ["Rain, very unsettled", "Pluie, très instable"], ["Stormy, may improve", "Orageux, amélioration possible"], ["Stormy, much rain", "Orageux, forte pluie"]].forEach(([e, f]) => MAP[norm(e)] = f);
+  const card = s => /^[NESWO]{1,3}$/i.test(s) ? String(s).toUpperCase().replace(/W/g, "O") : null;
+  const trv = v => card(v) || MAP[norm(v)] || clean(v);
   const mk = (arr, f) => Array.from({ length: arr }, (_, i) => f(i));
   const DEMO = {
     cond: P.get("c") || "cloudy", temp: 15.4, feels: 14.1, dew: 11.1, hum: 85, press: 1029.1, ptrend: "stable",
@@ -181,7 +185,7 @@
   const DM = P.has("demo");
   const g = k => DM ? DEMO[k] : live[k];
   const ph = () => DM ? " ph" : "";
-  const val = (k, unit) => { const v = g(k); return v == null ? "–" : typeof v === "number" ? fmt(v) + (unit ? " " + unit : "") : (TR[v] || clean(v)); };
+  const val = (k, unit) => { const v = g(k); return v == null ? "–" : typeof v === "number" ? (unit === "°C" && (v < -90 || v > 60) ? "–" : fmt(v) + (unit ? " " + unit : "")) : trv(v); };
   const tile = ([l, k, unit, ic]) => `<div class="tl${ph(k)}"><span>${ic} ${l}</span><b>${val(k, unit)}</b></div>`;
   const sec = (t, inner) => `<section class="gl"><h3>${t}</h3>${inner}</section>`;
   const grid = a => `<div class="tg">${a.map(tile).join("")}</div>`;
@@ -194,7 +198,7 @@
     return d.map(f => `<div class="dr2"><b style="text-transform:uppercase">${dd(f.datetime)}</b><div class="mi">${ico(f.condition)}</div><span>💧${fmt(f.precipitation_probability)}%</span><div class="rg"><span>${tp(f.templow)}</span><div class="bar"><i style="left:${(f.templow - lo) / r * 100}%;right:${100 - (f.temperature - lo) / r * 100}%"></i></div><b>${tp(f.temperature)}</b></div></div>`).join("");
   };
   const compass = () => {
-    const b = g("bearing"), deg = typeof b === "number" ? b : ({ N: 0, NE: 45, E: 90, SE: 135, S: 180, SO: 225, O: 270, NO: 315 }[b] || 0);
+    const b = g("bearing"), deg = typeof b === "number" ? b : ({ N: 0, NE: 45, E: 90, SE: 135, S: 180, SO: 225, SW: 225, O: 270, W: 270, NO: 315, NW: 315 }[String(b).toUpperCase()] || 0);
     return `<svg class="cp" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/><g fill="#fff" font-size="11" text-anchor="middle"><text x="60" y="15">N</text><text x="107" y="64">E</text><text x="60" y="113">S</text><text x="13" y="64">O</text></g><g style="transform:rotate(${deg}deg);transform-origin:60px 60px;transition:transform 1s"><path d="M60 24l9 32H51z" fill="#fff"/><path d="M60 96l-7-24h14z" fill="#fff" opacity=".35"/></g></svg>`;
   };
   const moon = () => { const p = g("moonp") || 0; return `<svg viewBox="0 0 80 80" width="70" style="display:block;margin:0 auto 8px"><defs><clipPath id="mc"><circle cx="40" cy="40" r="30"/></clipPath></defs><circle cx="40" cy="40" r="30" fill="#fde68a"/><circle cx="${40 + (1 - p / 100) * 60}" cy="40" r="30" fill="#1b2a4e" opacity=".85" clip-path="url(#mc)"/></svg>`; };
