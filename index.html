@@ -223,9 +223,8 @@
     $("v-stn").innerHTML =
       sec("Records de température", grid([["Min / Max 24 h", "tmin24", "°C", "🕐"], ["", "tmax24", "°C", "🕐"], ["Semaine", "tminw", "°C", "🗓️"], ["", "tmaxw", "°C", "🗓️"], ["Mois", "tminm", "°C", "📆"], ["", "tmaxm", "°C", "📆"], ["Année", "tminy", "°C", "🌍"], ["", "tmaxy", "°C", "🌍"], ["Record", "tminr", "°C", "🏆"], ["", "tmaxr", "°C", "🏆"]])) +
       sec("Station", grid([["Batterie", "bat", "%", "🔋"], ["Qualité des données", "q", "%", "✅"], ["État", "st", "", "📡"]]));
-    const f = (live.t ? Math.max(0, Math.round((Date.now() / 1e3 - live.t) / 60)) : null);
     $("nm").textContent = NAME;
-    $("age").textContent = f == null ? (DM ? "Mode démonstration" : "Données indisponibles") : f < 1 ? "Mis à jour à l’instant" : "Mis à jour il y a " + f + " min";
+    setAge();
     setWeather(c || "");
   }
 
@@ -241,9 +240,30 @@
   $("tabs").onclick = e => { const b = e.target.closest("button"); if (b) show(b.dataset.t); };
   addEventListener("hashchange", () => show(location.hash.slice(1)));
 
-  async function load() {
-    try { live = P.has("demo") ? {} : await (await fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" })).json(); } catch (e) { live = {}; }
-    views();
+  let busy = false, lastOk = 0, failed = false, retryT = 0, sig = null;
+  const setAge = () => {
+    const f = live.t ? Math.max(0, Math.round((Date.now() / 1e3 - live.t) / 60)) : null;
+    const chk = lastOk ? " · vérifié " + new Date(lastOk).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }) : "";
+    $("age").textContent = (f == null ? (DM ? "Mode démonstration" : "Données indisponibles") : f < 1 ? "Mis à jour à l’instant" : "Mis à jour il y a " + f + " min") + chk + (failed ? " · connexion perdue" : "");
+  };
+  async function load(force) {
+    if (busy && !force) return;
+    busy = true;
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+    try {
+      let d = {};
+      if (!DM) {
+        const r = await fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (!r.ok) throw new Error("http " + r.status);
+        d = await r.json();
+      }
+      live = d; lastOk = Date.now(); failed = false;
+    } catch (e) {
+      failed = true;
+      if (!retryT) retryT = setTimeout(() => { retryT = 0; load(true); }, 10000);
+    } finally { clearTimeout(to); busy = false; }
+    const sg = JSON.stringify(live);
+    if (sg !== sig) { sig = sg; views(); } else setAge();
   }
   show(location.hash.slice(1));
   // Alertes de vigilance (OneSignal) : collez ici l’App ID de votre application OneSignal.
@@ -274,8 +294,12 @@
   }
 
   load();
-  setInterval(load, 60000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  setInterval(() => { if (!document.hidden) load(); }, 15000);
+  setInterval(setAge, 20000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(true); });
+  ["focus", "pageshow", "online"].forEach(ev => addEventListener(ev, () => load(true)));
+  $("age").style.cursor = "pointer";
+  $("age").onclick = () => load(true);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
