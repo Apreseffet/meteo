@@ -201,7 +201,7 @@
     const b = g("bearing"), deg = typeof b === "number" ? b : ({ N: 0, NE: 45, E: 90, SE: 135, S: 180, SO: 225, SW: 225, O: 270, W: 270, NO: 315, NW: 315 }[String(b).toUpperCase()] || 0);
     return `<svg class="cp" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/><g fill="#fff" font-size="11" text-anchor="middle"><text x="60" y="15">N</text><text x="107" y="64">E</text><text x="60" y="113">S</text><text x="13" y="64">O</text></g><g style="transform:rotate(${deg}deg);transform-origin:60px 60px;transition:transform 1s"><path d="M60 24l9 32H51z" fill="#fff"/><path d="M60 96l-7-24h14z" fill="#fff" opacity=".35"/></g></svg>`;
   };
-  const moon = () => { const p = g("moonp") || 0; return `<svg viewBox="0 0 80 80" width="70" style="display:block;margin:0 auto 8px"><defs><clipPath id="mc"><circle cx="40" cy="40" r="30"/></clipPath></defs><circle cx="40" cy="40" r="30" fill="#fde68a"/><circle cx="${40 + (1 - p / 100) * 60}" cy="40" r="30" fill="#1b2a4e" opacity=".85" clip-path="url(#mc)"/></svg>`; };
+  const moon = () => { const p = g("moonp") || 0; return `<svg viewBox="0 0 80 80" width="70" style="display:block;margin:0 auto 8px"><defs><clipPath id="mc"><circle cx="40" cy="40" r="30"/></clipPath></defs><circle cx="40" cy="40" r="30" fill="#fde68a"/><circle cx="${40 + (p / 100) * 60}" cy="40" r="30" fill="#1b2a4e" opacity=".85" clip-path="url(#mc)"/></svg>`; };
 
   function views() {
     const vig = g("vig"), c = g("cond");
